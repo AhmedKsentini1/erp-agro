@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_ui.html" import verrou, lien_lot, statut, peremption, arbre with context %}
+{% block titre %}Qualité et traçabilité{% endblock %}
+{% block contenu %}
+<section class="carte">
+  <h2>Rechercher la traçabilité d'un lot</h2>
+  {% if peut(P.CONSULTER_TRACABILITE) %}
+  <form class="ligne" method="get">
+    <label>N° de lot <input name="lot" value="{{ numero }}" placeholder="LOT-PF-002 ou LOT-MP-001" required></label>
+    <label>Sens
+      <select name="sens">
+        <option value="amont" {{ 'selected' if sens != 'aval' }}>amont — de quoi est-il fait ? (US-23)</option>
+        <option value="aval" {{ 'selected' if sens == 'aval' }}>aval — où a-t-il été utilisé ?</option>
+      </select></label>
+    <button>Rechercher</button>
+  </form>
+  {% if graphe %}
+  <div class="grille" style="margin-top:16px">
+    <div>{% if graphe.liens %}{{ arbre(graphe) }}{% else %}<p class="vide">Aucun lot {{ 'en aval' if sens == 'aval' else 'en amont' }}.</p>{% endif %}</div>
+    <div>
+      {% set feuilles = graphe.produits_finis() if sens == 'aval' else graphe.matieres_premieres() %}
+      <div class="aide" style="margin:0 0 6px">{{ 'Lots finis concernés' if sens == 'aval' else 'Lots de matières premières utilisés' }}</div>
+      <div class="table-defile"><table>
+        <thead><tr><th>Lot</th><th>Article</th><th class="num">Quantité</th><th>Statut</th></tr></thead>
+        <tbody>
+        {% for l in feuilles %}
+        <tr><td>{{ lien_lot(l.composant) }}</td><td>{{ l.composant.article.designation }}</td>
+            <td class="num">{{ l.quantite|qte }} {{ l.unite }}</td><td>{{ statut(l.composant) }}</td></tr>
+        {% else %}<tr><td colspan="4" class="vide">Aucun.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  {% endif %}
+  {% else %}{{ verrou(P.CONSULTER_TRACABILITE) }}{% endif %}
+</section>
+
+<section class="carte">
+  <h2>Lots et décisions rapides</h2>
+  {% if not peut(P.DECIDER_QUALITE) %}{{ verrou(P.DECIDER_QUALITE) }}<div style="height:12px"></div>{% endif %}
+  <div class="table-defile"><table>
+    <thead><tr><th>N° lot</th><th>Article</th><th class="num">Stock</th><th>Conservation</th><th>Statut</th>{% if peut(P.DECIDER_QUALITE) %}<th>Décision</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for l in lots %}
+    <tr><td>{{ lien_lot(l) }}</td><td>{{ l.article.designation }}</td><td class="num">{{ l.stock_physique|qte }} {{ l.article.unite_stock }}</td>
+        <td>{{ peremption(l) }}</td><td>{{ statut(l) }}</td>
+        {% if peut(P.DECIDER_QUALITE) %}
+        <td><form class="actions" method="post" action="{{ url_for('decision', id_=l.id) }}">
+          <input name="motif" placeholder="motif" aria-label="Motif pour {{ l.numero }}" size="16">
+          {% if l.statut_qualite is not sameas StatutLot.BLOQUE %}<button class="danger petit" name="action" value="bloquer">Bloquer</button>{% endif %}
+          {% if l.statut_qualite is not sameas StatutLot.LIBERE %}<button class="succes petit" name="action" value="liberer">Libérer</button>{% endif %}
+        </form></td>
+        {% endif %}</tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<div class="grille">
+  <section class="carte">
+    <h2>Péremption au {{ aujourd_hui.strftime('%d/%m/%Y') }}</h2>
+    <ul class="liste">
+      {% for l in perimes %}<li>{{ lien_lot(l) }} {{ peremption(l) }} <span class="detail">{{ l.article.designation }} · {{ l.stock_physique|qte }} {{ l.article.unite_stock }}</span></li>{% endfor %}
+      {% for l in bientot %}<li>{{ lien_lot(l) }} {{ peremption(l) }} <span class="detail">{{ l.article.designation }} · {{ l.stock_physique|qte }} {{ l.article.unite_stock }}</span></li>{% endfor %}
+      {% if not (perimes or bientot) %}<li class="vide">Aucun lot périmé ni à péremption dans les 30 jours.</li>{% endif %}
+    </ul>
+    <p class="aide">Pour tester la péremption, avancez la « date du jour » dans la barre du haut.</p>
+  </section>
+  <section class="carte">
+    <h2>Historique des décisions</h2>
+    <div class="table-defile"><table>
+      <thead><tr><th>Date</th><th>Lot</th><th>Décision</th><th>Auteur</th><th>Motif</th></tr></thead>
+      <tbody>
+      {% for l, d in decisions %}
+      <tr><td>{{ d.date_heure.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ lien_lot(l) }}</td>
+          <td><span class="pastille {{ 'p-danger' if d.nouveau_statut is sameas StatutLot.BLOQUE else 'p-succes' }}">{{ d.nouveau_statut.value }}</span></td>
+          <td>{{ d.auteur }}</td><td>{{ d.motif }}</td></tr>
+      {% else %}<tr><td colspan="5" class="vide">Aucune décision.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

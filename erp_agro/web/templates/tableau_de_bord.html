@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icone, lien_lot, statut, peremption with context %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block contenu %}
+<div class="compteurs">
+  {% if voit_lots %}
+  <a class="compteur danger" href="#a-traiter"><div class="valeur">{{ bloques|length }}</div><div class="libelle">lots bloqués en stock</div></a>
+  <a class="compteur danger" href="#a-traiter"><div class="valeur">{{ perimes|length }}</div><div class="libelle">lots périmés en stock</div></a>
+  <a class="compteur alerte" href="#a-traiter"><div class="valeur">{{ bientot|length }}</div><div class="libelle">lots à péremption ≤ 30 jours</div></a>
+  {% endif %}
+  {% if peut(P.GERER_CONTACTS) %}
+  <a class="compteur succes" href="{{ url_for('crm', type_='client') }}"><div class="valeur">{{ clients|length }}</div><div class="libelle">clients</div></a>
+  <a class="compteur" href="{{ url_for('crm', type_='prospect') }}"><div class="valeur">{{ prospects|length }}</div><div class="libelle">prospects à convertir</div></a>
+  {% endif %}
+</div>
+
+<div class="grille">
+  {% if voit_lots %}
+  <section class="carte" id="a-traiter">
+    <h2>{{ icone('alerte') }}À traiter</h2>
+    <ul class="liste">
+      {% for l in bloques %}
+      <li>{{ lien_lot(l) }} {{ statut(l) }} <span class="detail">{{ l.article.designation }} — {{ l.decisions[-1].motif }}</span></li>
+      {% endfor %}
+      {% for l in perimes %}
+      <li>{{ lien_lot(l) }} {{ peremption(l) }} <span class="detail">{{ l.article.designation }} — {{ l.stock_physique|qte }} {{ l.article.unite_stock }} à sortir du stock</span></li>
+      {% endfor %}
+      {% for l in bientot %}
+      <li>{{ lien_lot(l) }} {{ peremption(l) }} <span class="detail">{{ l.article.designation }} — {{ l.stock_physique|qte }} {{ l.article.unite_stock }} à consommer en priorité</span></li>
+      {% endfor %}
+      {% if peut(P.DECIDER_QUALITE) %}{% for l in en_attente %}
+      <li>{{ lien_lot(l) }} {{ statut(l) }} <span class="detail">{{ l.article.designation }} — décision qualité à prendre</span></li>
+      {% endfor %}{% endif %}
+      {% if not (bloques or perimes or bientot or (peut(P.DECIDER_QUALITE) and en_attente)) %}
+      <li class="vide">Rien à traiter au {{ aujourd_hui.strftime('%d/%m/%Y') }}.</li>
+      {% endif %}
+    </ul>
+  </section>
+
+  <section class="carte">
+    <h2>Activité récente</h2>
+    <ul class="liste">
+      {% for a in activite %}
+      <li><span class="quand">{{ a.date_heure.strftime('%d/%m %H:%M') }}</span>
+          <span class="pastille {{ 'p-danger' if a.type == 'blocage' else ('p-succes' if a.type in ('libération', 'production') else 'p-info') }}">{{ a.type }}</span>
+          {{ lien_lot(a.lot) }} <span class="detail">{{ a.detail }}</span></li>
+      {% else %}
+      <li class="vide">Aucune activité.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if peut(P.GERER_CONTACTS) %}
+  <section class="carte">
+    <h2>Derniers échanges</h2>
+    <ul class="liste">
+      {% for e, c in echanges %}
+      <li><span class="quand">{{ e.date_heure.strftime('%d/%m/%Y') }}</span>
+          <a href="{{ url_for('contact', id_=c.id) }}">{{ c.nom }}</a> <span class="pastille p-neutre">{{ e.type.value }}</span>
+          <span class="detail bloc">{{ e.resume|truncate(110) }}</span></li>
+      {% else %}
+      <li class="vide">Aucun échange.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="carte">
+    <h2>Prospects à convertir</h2>
+    <ul class="liste">
+      {% for c in prospects %}
+      {% set dernier = c.historique()[0] if c.historique() else none %}
+      <li><a href="{{ url_for('contact', id_=c.id) }}">{{ c.nom }}</a> <span class="pastille p-neutre">{{ c.ville or '—' }}</span>
+          <span class="detail bloc">{% if dernier %}Dernier échange le {{ dernier.date_heure.strftime('%d/%m/%Y') }} : {{ dernier.resume|truncate(80) }}{% else %}Aucun échange.{% endif %}</span></li>
+      {% else %}
+      <li class="vide">Aucun prospect.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

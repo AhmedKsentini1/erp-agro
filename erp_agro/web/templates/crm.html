@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_ui.html" import verrou with context %}
+{% block titre %}CRM et clients{% endblock %}
+{% block contenu %}
+{% if peut(P.GERER_CONTACTS) %}
+<div class="grille">
+  <section class="carte">
+    <h2>Rechercher des contacts (US-38)</h2>
+    <form class="ligne" method="get">
+      <label>Nom contient <input name="nom" value="{{ criteres.nom or '' }}"></label>
+      <label>Type
+        <select name="type_">
+          <option value="">— tous —</option>
+          <option value="client" {{ 'selected' if criteres.type_ == 'client' }}>client</option>
+          <option value="prospect" {{ 'selected' if criteres.type_ == 'prospect' }}>prospect</option>
+        </select>
+      </label>
+      <label>Ville <input name="ville" value="{{ criteres.ville or '' }}" size="10"></label>
+      <button>Rechercher</button>
+      <a href="{{ url_for('crm') }}">Effacer</a>
+    </form>
+  </section>
+  <section class="carte">
+    <h2>Nouveau contact</h2>
+    <form class="ligne" method="post" action="{{ url_for('creer_contact') }}">
+      <label>Nom <input name="nom" required></label>
+      <label>Type <select name="type_"><option>prospect</option><option>client</option></select></label>
+      <label>Ville <input name="ville" size="10"></label>
+      <button>Créer</button>
+    </form>
+  </section>
+</div>
+
+<section class="carte" style="margin-top:18px">
+  <h2>Contacts <span class="compte">({{ contacts|length }})</span></h2>
+  <div class="table-defile"><table>
+    <thead><tr><th>Nom</th><th>Type</th><th>Ville</th><th>Code client</th><th class="num">Interlocuteurs</th><th class="num">Échanges</th><th>Dernier échange</th></tr></thead>
+    <tbody>
+    {% for c in contacts %}
+    {% set h = c.historique() %}
+    <tr>
+      <td><a href="{{ url_for('contact', id_=c.id) }}">{{ c.nom }}</a></td>
+      <td><span class="pastille {{ 'p-succes' if c.est_client else 'p-info' }}">{{ c.statut.value }}</span></td>
+      <td>{{ c.ville or '' }}</td>
+      <td class="lot">{{ c.code_client or '—' }}</td>
+      <td class="num">{{ c.interlocuteurs|length }}</td>
+      <td class="num">{{ h|length }}</td>
+      <td>{{ h[0].date_heure.strftime('%d/%m/%Y') if h else '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="vide">Aucun contact ne correspond aux critères.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% else %}
+<section class="carte">
+  <h2>Contacts et clients</h2>
+  {{ verrou(P.GERER_CONTACTS) }}
+</section>
+{% endif %}
+{% endblock %}

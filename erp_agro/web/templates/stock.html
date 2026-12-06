@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_ui.html" import verrou, lien_lot, statut, peremption, stade with context %}
+{% macro unites(defaut) %}{% for u in Unite %}<option value="{{ u.name }}" {{ 'selected' if u is sameas defaut }}>{{ u }}</option>{% endfor %}{% endmacro %}
+{% block titre %}Articles et lots{% endblock %}
+{% block contenu %}
+<section class="carte">
+  <h2>Lots <span class="compte">({{ lots|length }})</span></h2>
+  <div class="table-defile"><table>
+    <thead><tr><th>N° lot</th><th>Article</th><th class="num">Stock</th><th>Conservation</th><th>Statut</th><th>Origine</th></tr></thead>
+    <tbody>
+    {% for l in lots %}
+    <tr><td>{{ lien_lot(l) }}</td><td>{{ l.article.designation }}</td>
+        <td class="num">{{ l.stock_physique|qte }} {{ l.article.unite_stock }}</td>
+        <td>{{ peremption(l) }}</td><td>{{ statut(l) }}</td>
+        <td>{% if l.fabrication and l.fabrication.ordre %}{{ l.fabrication.ordre.numero }}{% else %}réception{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<div class="grille">
+  <section class="carte">
+    <h2>Articles et stock</h2>
+    <div class="table-defile"><table>
+      <thead><tr><th>Code</th><th>Désignation</th><th>Stade</th><th class="num">Stock</th><th class="num">Lots</th></tr></thead>
+      <tbody>
+      {% for a in articles %}
+      <tr><td class="lot">{{ a.code }}</td><td>{{ a.designation }}</td><td>{{ stade(a) }}</td>
+          <td class="num">{{ a.stock_physique|qte }} {{ a.unite_stock }}</td><td class="num">{{ a.lots|length }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <div class="pile">
+    <section class="carte">
+      <h2>Réceptionner un lot de matière</h2>
+      {% if peut(P.RECEPTIONNER_LOT) %}
+      <form class="ligne" method="post" action="{{ url_for('receptionner') }}">
+        <label>Matière <select name="article">{% for a in matieres %}<option value="{{ a.code }}">{{ a.designation }}</option>{% endfor %}</select></label>
+        <label>N° de lot <input name="numero" size="11" placeholder="LOT-MP-030" required></label>
+        <label>Quantité <input name="quantite" size="6" inputmode="decimal" required></label>
+        <label>Unité <select name="unite">{{ unites(Unite.KG) }}</select></label>
+        <button>Réceptionner</button>
+      </form>
+      <p class="aide">Un numéro déjà utilisé pour la même matière est refusé (CA-22-3). La DLC/DLUO se saisit ensuite sur la fiche du lot.</p>
+      {% else %}{{ verrou(P.RECEPTIONNER_LOT) }}{% endif %}
+    </section>
+
+    <section class="carte">
+      <h2>Créer un article</h2>
+      {% if peut(P.GERER_ARTICLES) %}
+      <form class="ligne" method="post" action="{{ url_for('creer_article') }}">
+        <label>Code <input name="code" size="8" required></label>
+        <label>Désignation <input name="designation" required></label>
+        <label>Stade <select name="stade">{% for s in StadeArticle %}<option value="{{ s.name }}">{{ s.value }}</option>{% endfor %}</select></label>
+        <label>Unité de stock <select name="unite">{{ unites(Unite.KG) }}</select></label>
+        <label>Unités / colis <input name="par_colis" size="4" inputmode="numeric"></label>
+        <button>Créer</button>
+      </form>
+      <p class="aide">Un semi-fini ou un fini doit être géré en colis ou en unité (CA-20-1).</p>
+      {% else %}{{ verrou(P.GERER_ARTICLES) }}{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

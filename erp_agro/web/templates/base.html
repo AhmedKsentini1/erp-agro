@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titre %}{% endblock %} — ERP agroalimentaire</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% from "_ui.html" import icone with context %}
+{% macro flashs() %}
+  {% for categorie, message in get_flashed_messages(with_categories=true) %}
+  <div class="flash {{ categorie }}" role="{{ 'alert' if categorie == 'erreur' else 'status' }}">{{ icone('ok' if categorie == 'succes' else 'erreur') }}<span>{{ message }}</span></div>
+  {% endfor %}
+{% endmacro %}
+{% if utilisateur %}
+<div class="cadre">
+  <nav class="laterale" aria-label="Navigation principale">
+    <div class="marque">ERP agroalimentaire<small>Atelier de sauces — prototype</small></div>
+    {% for endpoint, libelle, ico, actifs in [
+        ('tableau_de_bord', 'Tableau de bord', 'tableau', ['tableau_de_bord']),
+        ('crm', 'CRM et clients', 'crm', ['crm', 'contact']),
+        ('stock', 'Articles et lots', 'stock', ['stock', 'lot']),
+        ('production', 'Production', 'production', ['production']),
+        ('qualite', 'Qualité et traçabilité', 'qualite', ['qualite'])] %}
+    <a href="{{ url_for(endpoint) }}" {% if request.endpoint in actifs %}aria-current="page"{% endif %}>{{ icone(ico) }}{{ libelle }}</a>
+    {% endfor %}
+    <div class="pied">Connexion simulée. Les droits sont vérifiés par le serveur (matrice des droits).</div>
+  </nav>
+  <div class="principal">
+    <header class="barre">
+      <h1>{% block entete %}{{ self.titre() }}{% endblock %}</h1>
+      <div class="outils">
+        <form class="simulateur" method="post" action="{{ url_for('changer_date') }}" title="Simuler une autre date pour tester la péremption">
+          {{ icone('calendrier') }}<label for="jour-simule" class="txt" style="flex-direction:row;align-items:center;font-size:.85rem;color:inherit">Date du jour</label>
+          <input id="jour-simule" type="date" name="jour" value="{{ aujourd_hui.isoformat() }}">
+          <button class="petit">Appliquer</button>
+        </form>
+        <span class="qui">{{ utilisateur.identifiant_connexion }} <span class="badge-role">{{ utilisateur.role.value }}</span></span>
+        <form method="post" action="{{ url_for('reinitialiser') }}" onsubmit="return confirm('Recharger les données de démonstration ? Les saisies seront perdues.')">
+          <button class="discret" title="Recharger les données de démonstration">{{ icone('recharger') }}<span class="txt">Réinitialiser</span></button>
+        </form>
+        <a href="{{ url_for('deconnexion') }}" class="qui">{{ icone('sortie') }}<span class="txt">Changer d'utilisateur</span></a>
+      </div>
+    </header>
+    <main class="contenu">
+      {{ flashs() }}
+      {% block contenu %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% else %}
+<main class="page-connexion">
+  <div style="width:100%;max-width:640px">{{ flashs() }}{{ self.contenu() }}</div>
+</main>
+{% endif %}
+</body>
+</html>

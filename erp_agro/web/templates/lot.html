@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icone, verrou, lien_lot, statut, peremption, stade, arbre with context %}
+{% block titre %}Lot {{ lot.numero }}{% endblock %}
+{% block contenu %}
+<a class="retour" href="{{ url_for('stock') }}">← Tous les lots</a>
+<div class="entete-lot">
+  <span class="lot">{{ lot.numero }}</span> {{ statut(lot) }} {{ peremption(lot) }}
+</div>
+<div class="aide" style="margin:0">{{ lot.article.code }} — {{ lot.article.designation }} {{ stade(lot.article) }}</div>
+
+<div class="faits">
+  <div class="fait"><div class="libelle">Stock</div><div class="valeur">{{ lot.stock_physique|qte }} {{ lot.article.unite_stock }}</div></div>
+  <div class="fait"><div class="libelle">Créé le</div><div class="valeur">{{ lot.date_creation.strftime('%d/%m/%Y %H:%M') }}</div></div>
+  <div class="fait"><div class="libelle">Origine</div><div class="valeur">
+    {% if lot.fabrication and lot.fabrication.ordre %}OF {{ lot.fabrication.ordre.numero }}{% else %}Réception{% endif %}</div></div>
+  <div class="fait"><div class="libelle">Conservation</div><div class="valeur">
+    {% if lot.date_conservation %}{{ lot.type_date.value }} {{ lot.date_conservation.strftime('%d/%m/%Y') }}{% else %}—{% endif %}</div></div>
+</div>
+
+{% if impactes %}
+<div class="alerte-impact" role="alert">{{ icone('alerte') }}
+  <div><strong>{{ impactes|length }} lot{{ 's' if impactes|length > 1 }} fini{{ 's' if impactes|length > 1 }} impacté{{ 's' if impactes|length > 1 }}</strong>
+    Ce lot est bloqué et a été utilisé dans : {% for l in impactes %}{{ lien_lot(l) }} ({{ l.article.designation }}, {{ l.stock_physique|qte }} {{ l.article.unite_stock }} en stock){{ ', ' if not loop.last }}{% endfor %}.
+    Vérifiez ces lots avant expédition.</div>
+</div>
+{% endif %}
+
+<div class="grille">
+  <section class="carte">
+    <h2>Origines (traçabilité amont)</h2>
+    {% if amont is none %}{{ verrou(P.CONSULTER_TRACABILITE) }}
+    {% elif amont.liens %}{{ arbre(amont) }}
+    {% else %}<p class="vide">Lot réceptionné : pas de lot en amont.</p>{% endif %}
+  </section>
+  <section class="carte">
+    <h2>Utilisations (traçabilité aval)</h2>
+    {% if aval is none %}{{ verrou(P.CONSULTER_TRACABILITE) }}
+    {% elif aval.liens %}{{ arbre(aval) }}
+    {% else %}<p class="vide">Ce lot n'a encore été consommé par aucune fabrication.</p>{% endif %}
+  </section>
+</div>
+
+<div class="grille" style="margin-top:18px">
+  <section class="carte">
+    <h2>Décision qualité</h2>
+    {% if peut(P.DECIDER_QUALITE) %}
+    <form method="post" action="{{ url_for('decision', id_=lot.id) }}" class="colonne">
+      <label>Motif <input name="motif" placeholder="obligatoire pour un blocage"></label>
+      <div class="actions">
+        {% if lot.statut_qualite is not sameas StatutLot.BLOQUE %}<button class="danger" name="action" value="bloquer">Bloquer le lot</button>{% endif %}
+        {% if lot.statut_qualite is not sameas StatutLot.LIBERE %}<button class="succes" name="action" value="liberer">Libérer le lot</button>{% endif %}
+      </div>
+    </form>
+    {% else %}{{ verrou(P.DECIDER_QUALITE) }}{% endif %}
+    <h2 style="margin-top:18px">Historique des décisions</h2>
+    <div class="table-defile"><table>
+      <thead><tr><th>Date</th><th>Décision</th><th>Auteur</th><th>Motif</th></tr></thead>
+      <tbody>
+      {% for d in lot.decisions|reverse %}
+      <tr><td>{{ d.date_heure.strftime('%d/%m/%Y %H:%M') }}</td>
+          <td><span class="pastille {{ 'p-danger' if d.nouveau_statut is sameas StatutLot.BLOQUE else 'p-succes' }}">{{ d.nouveau_statut.value }}</span></td>
+          <td>{{ d.auteur }}</td><td>{{ d.motif }}</td></tr>
+      {% else %}
+      <tr><td colspan="4" class="vide">Aucune décision : lot en attente.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <div class="pile">
+    <section class="carte">
+      <h2>Date de conservation (DLC / DLUO)</h2>
+      {% if peut(P.MODIFIER_DATE_CONSERVATION) %}
+      <form class="ligne" method="post" action="{{ url_for('definir_date', id_=lot.id) }}">
+        <label>Type <select name="type">{% for t in types_date %}<option {{ 'selected' if lot.type_date is sameas t }}>{{ t.value }}</option>{% endfor %}</select></label>
+        <label>Date <input type="date" name="date" value="{{ lot.date_conservation.isoformat() if lot.date_conservation else '' }}" required></label>
+        <button>Enregistrer</button>
+      </form>
+      <p class="aide">Une date antérieure à la création du lot est refusée (CA-24-3).</p>
+      {% else %}{{ verrou(P.MODIFIER_DATE_CONSERVATION) }}{% endif %}
+    </section>
+
+    <section class="carte">
+      <h2>Mouvements de stock</h2>
+      <div class="table-defile"><table>
+        <thead><tr><th>Date</th><th>Type</th><th class="num">Quantité</th></tr></thead>
+        <tbody>
+        {% for m in lot.mouvements|reverse %}
+        <tr><td>{{ m.date_heure.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ m.type.value }}</td>
+            <td class="num">{{ '+' if m.quantite_signee > 0 }}{{ m.quantite_signee|qte }} {{ lot.article.unite_stock }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+{% endblock %}

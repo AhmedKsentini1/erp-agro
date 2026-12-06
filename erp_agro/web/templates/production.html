@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_ui.html" import verrou, lien_lot, statut with context %}
+{% macro unites(premier) %}<option value="">{{ premier }}</option>{% for u in Unite %}<option value="{{ u.name }}">{{ u }}</option>{% endfor %}{% endmacro %}
+{% block titre %}Production{% endblock %}
+{% block contenu %}
+<div class="grille">
+  <section class="carte pleine-largeur">
+    <h2>Enregistrer une fabrication</h2>
+    {% if peut(P.ENREGISTRER_FABRICATION) %}
+    <form method="post" action="{{ url_for('fabriquer') }}" class="colonne">
+      <div class="ligne" style="display:flex;gap:10px;flex-wrap:wrap">
+        <label>Ordre de fabrication
+          <select name="of" required>{% for o in ordres %}<option value="{{ o.numero }}">{{ o.numero }} — {{ o.article.designation }}</option>{% endfor %}</select></label>
+        <label>N° du lot produit <input name="numero_lot" size="11" placeholder="LOT-PF-010" required></label>
+        <label>Quantité <input name="quantite" size="5" inputmode="decimal" required></label>
+        <label>Unité <select name="unite">{{ unites("unité de l'article") }}</select></label>
+      </div>
+      <div class="ligne" style="display:flex;gap:10px;flex-wrap:wrap">
+        <label>Conservation (facultatif) <select name="type_date"><option value="">—</option>{% for t in types_date %}<option>{{ t.value }}</option>{% endfor %}</select></label>
+        <label>Date <input type="date" name="date_conservation"></label>
+      </div>
+      <div>
+        <div class="aide" style="margin:0 0 6px">Lots consommés (pesées) — matières et semi-finis en stock ; les lots bloqués ou périmés sont proposés à part pour montrer le refus :</div>
+        <div id="consommations" class="pile" style="gap:8px">
+          {% for i in range(2) %}
+          <div class="conso">
+            <select name="c_lot" aria-label="Lot consommé"><option value="">— choisir un lot —</option>
+              <optgroup label="Lots utilisables">
+              {% for l in utilisables %}<option value="{{ l.id }}">{{ l.numero }} — {{ l.article.designation }} · {{ l.stock_physique|qte }} {{ l.article.unite_stock }}</option>{% endfor %}
+              </optgroup>
+              {% if non_utilisables %}<optgroup label="Non utilisables (refus attendu)">
+              {% for l, raison in non_utilisables %}<option value="{{ l.id }}">{{ l.numero }} — {{ l.article.designation }} · {{ l.stock_physique|qte }} {{ l.article.unite_stock }} — {{ raison }}</option>{% endfor %}
+              </optgroup>{% endif %}
+            </select>
+            <input name="c_qte" placeholder="quantité" inputmode="decimal" aria-label="Quantité consommée">
+            <select name="c_unite" aria-label="Unité">{{ unites("unité du lot") }}</select>
+          </div>
+          {% endfor %}
+        </div>
+        <button type="button" class="discret petit" id="ajouter-ligne" style="margin-top:8px">+ ligne</button>
+      </div>
+      <div class="actions"><button>Enregistrer la fabrication</button>
+        <span class="aide" style="margin:0">Refusée si un lot est bloqué, périmé ou en stock insuffisant ; rien n'est écrit en cas d'erreur.</span></div>
+    </form>
+    <script>
+      document.getElementById('ajouter-ligne').onclick = () => {
+        const lignes = document.getElementById('consommations');
+        const copie = lignes.lastElementChild.cloneNode(true);
+        copie.querySelectorAll('input').forEach(i => i.value = '');
+        copie.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+        lignes.append(copie);
+      };
+    </script>
+    {% else %}{{ verrou(P.ENREGISTRER_FABRICATION) }}{% endif %}
+  </section>
+
+  <div class="grille pleine-largeur">
+    <section class="carte">
+      <h2>Créer un ordre de fabrication</h2>
+      {% if peut(P.ENREGISTRER_FABRICATION) %}
+      <form class="ligne" method="post" action="{{ url_for('creer_of') }}">
+        <label>N° d'OF <input name="numero" size="10" placeholder="OF-PF-04" required></label>
+        <label>Article produit <select name="article">{% for a in produits %}<option value="{{ a.code }}">{{ a.designation }}</option>{% endfor %}</select></label>
+        <button>Créer</button>
+      </form>
+      {% else %}{{ verrou(P.ENREGISTRER_FABRICATION) }}{% endif %}
+    </section>
+
+    <section class="carte">
+      <h2>Ordres de fabrication <span class="compte">({{ ordres|length }})</span></h2>
+      <div class="table-defile"><table>
+        <thead><tr><th>OF</th><th>Article</th><th class="num">Produit</th><th>Lots produits</th></tr></thead>
+        <tbody>
+        {% for o in ordres %}
+        <tr><td class="lot">{{ o.numero }}</td><td>{{ o.article.designation }}</td>
+            <td class="num">{{ o.quantite_totale_produite|qte }} {{ o.article.unite_stock }}</td>
+            <td>{% for f in o.fabrications %}{{ lien_lot(f.lot_produit) }} {{ statut(f.lot_produit) }}{{ ' ' if not loop.last }}{% else %}<span class="vide">aucun</span>{% endfor %}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="vide">Aucun OF.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+{% endblock %}

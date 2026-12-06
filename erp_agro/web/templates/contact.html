@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "_ui.html" import verrou with context %}
+{% block titre %}{{ compte.nom }}{% endblock %}
+{% block contenu %}
+<a class="retour" href="{{ url_for('crm') }}">← Tous les contacts</a>
+<div class="entete-lot">
+  <span class="pastille {{ 'p-succes' if compte.est_client else 'p-info' }}">{{ compte.statut.value }}</span>
+  <span class="aide" style="margin:0">Ville : {{ compte.ville or '—' }} · Code client : <span class="lot">{{ compte.code_client or '—' }}</span></span>
+</div>
+
+<div class="grille" style="margin-top:14px">
+  <section class="carte">
+    <h2>Historique des échanges (US-39)</h2>
+    {% if peut(P.GERER_CONTACTS) %}
+    <ul class="liste">
+      {% for e in historique %}
+      <li><span class="quand">{{ e.date_heure.strftime('%d/%m/%Y') }}</span><span class="pastille p-neutre">{{ e.type.value }}</span>
+          <span class="detail">{{ e.resume }}{% if e.participant %} <em>— {{ e.participant.nom }}</em>{% endif %}</span></li>
+      {% else %}
+      <li class="vide">Aucun échange.</li>
+      {% endfor %}
+    </ul>
+    <h2 style="margin-top:18px">Ajouter un échange / compte rendu</h2>
+    <form method="post" action="{{ url_for('ajouter_echange', id_=compte.id) }}" class="colonne">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <label>Date <input type="date" name="date"></label>
+        <label>Type <select name="type">{% for t in types %}<option value="{{ t.name }}">{{ t.value }}</option>{% endfor %}</select></label>
+        <label>Interlocuteur présent
+          <select name="email"><option value="">—</option>
+            {% for i in compte.interlocuteurs %}<option value="{{ i.email }}">{{ i.nom }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Résumé <textarea name="resume" rows="2"></textarea></label>
+      <div class="actions"><button>Ajouter</button> <span class="aide" style="margin:0">Laissez la date vide pour tester le refus (CA-39-4).</span></div>
+    </form>
+    {% else %}{{ verrou(P.GERER_CONTACTS) }}{% endif %}
+  </section>
+
+  <div class="pile">
+    <section class="carte">
+      <h2>Interlocuteurs</h2>
+      <div class="table-defile"><table>
+        <thead><tr><th>Nom</th><th>E-mail</th><th>Téléphone</th></tr></thead>
+        <tbody>
+        {% for i in compte.interlocuteurs %}
+        <tr><td>{{ i.nom }}</td><td><a href="mailto:{{ i.email }}">{{ i.email }}</a></td><td style="white-space:nowrap">{{ i.telephone or '' }}</td></tr>
+        {% else %}<tr><td colspan="3" class="vide">Aucun.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+      {% if peut(P.GERER_CONTACTS) %}
+      <form class="ligne" method="post" action="{{ url_for('ajouter_interlocuteur', id_=compte.id) }}" style="margin-top:12px">
+        <label>Nom <input name="nom_i" size="12" required></label>
+        <label>E-mail <input name="email" type="email" size="16" required></label>
+        <label>Téléphone <input name="telephone" size="11"></label>
+        <button>Ajouter</button>
+      </form>
+      {% else %}<div style="margin-top:12px">{{ verrou(P.GERER_CONTACTS) }}</div>{% endif %}
+    </section>
+
+    <section class="carte">
+      <h2>Tarifs (US-33)</h2>
+      {% if compte.est_client %}
+      <div class="table-defile"><table>
+        <thead><tr><th>Article</th><th class="num">Prix unitaire</th></tr></thead>
+        <tbody>
+        {% for t in tarifs %}
+        <tr><td>{{ t.article.designation }}</td><td class="num">{{ ('%.3f' if t.devise.value == 'TND' else '%.2f')|format(t.prix_unitaire) }} {{ t.devise.value }}</td></tr>
+        {% else %}<tr><td colspan="2" class="vide">Aucun tarif.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <p class="aide" style="margin-top:0">Un prospect ne peut pas avoir de tarif : qualifiez-le d'abord en client.</p>
+      {% endif %}
+      {% if peut(P.GERER_TARIFS) %}
+      <form class="ligne" method="post" action="{{ url_for('definir_tarif', id_=compte.id) }}" style="margin-top:12px">
+        <label>Article <select name="article">{% for a in produits %}<option value="{{ a.code }}">{{ a.designation }}</option>{% endfor %}</select></label>
+        <label>Prix <input name="prix" size="6" placeholder="4.20" inputmode="decimal" required></label>
+        <label>Devise <select name="devise"><option>TND</option><option>EUR</option><option>USD</option></select></label>
+        <button>Enregistrer</button>
+      </form>
+      <p class="aide">Un tarif existant est modifié ; un prix négatif est refusé (CA-33-4).</p>
+      {% else %}<div style="margin-top:12px">{{ verrou(P.GERER_TARIFS) }}</div>{% endif %}
+    </section>
+
+    {% if not compte.est_client %}
+    <section class="carte">
+      <h2>Qualifier en client</h2>
+      {% if peut(P.GERER_CONTACTS) %}
+      <form class="ligne" method="post" action="{{ url_for('qualifier', id_=compte.id) }}">
+        <label>Code client <input name="code" placeholder="automatique" size="12"></label>
+        <button class="succes">Qualifier</button>
+      </form>
+      {% else %}{{ verrou(P.GERER_CONTACTS) }}{% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

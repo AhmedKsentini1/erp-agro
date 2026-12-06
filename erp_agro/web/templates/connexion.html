@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icone with context %}
+{% block titre %}Connexion{% endblock %}
+{% block contenu %}
+{% set ICO = {'COMMERCIAL': 'crm', 'RESPONSABLE_STOCKS': 'stock', 'RESPONSABLE_PRODUCTION': 'production',
+              'OPERATEUR_PRODUCTION': 'outil', 'RESPONSABLE_QUALITE': 'qualite', 'ADMINISTRATEUR': 'cle'} %}
+<div class="carte">
+  <div class="marque-connexion">
+    <span class="logo">{{ icone('production') }}</span>
+    <div>
+      <h1>ERP agroalimentaire</h1>
+      <p>Atelier de sauces <span class="pastille p-info">Prototype</span></p>
+    </div>
+  </div>
+  <form method="post" class="colonne">
+    <fieldset class="roles">
+      <legend>Se connecter en tant que</legend>
+      {% for r, droits in roles %}
+      <label class="role">
+        <input type="radio" name="role" value="{{ r.name }}" required {% if r.name == 'RESPONSABLE_STOCKS' %}checked{% endif %}>
+        <span class="role-ico">{{ icone(ICO[r.name]) }}</span>
+        <span><strong>{{ r.value|capitalize }}</strong><small>{{ droits }}</small></span>
+        <span class="coche">{{ icone('ok') }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <label>Identifiant (facultatif)
+      <input name="identifiant" placeholder="ex. leila" autocomplete="username">
+    </label>
+    <button>Se connecter</button>
+  </form>
+  <p class="aide">Connexion simulée, sans mot de passe. Le serveur vérifie chaque droit.</p>
+</div>
+{% endblock %}

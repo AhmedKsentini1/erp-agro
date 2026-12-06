@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "erp-web",
+      "runtimeExecutable": "py",
+      "runtimeArgs": ["-3.11", "erp_agro/web/serveur.py"],
+      "port": 5000
+    }
+  ]
+}
